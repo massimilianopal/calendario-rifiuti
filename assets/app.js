@@ -7,7 +7,7 @@
       loadError:
         "Non è stato possibile caricare gli eventi. Controlla la connessione e riprova tra poco.",
       configError:
-        "Il calendario non è ancora configurato. Inserisci la chiave API e gli ID dei calendari in assets/config.js.",
+        "Il calendario non è ancora configurato. Inserisci la chiave API e l’ID del calendario in assets/config.js.",
       libraryError:
         "Il calendario non è disponibile in questo momento. Ricarica la pagina per riprovare.",
       noCollection: "Nessuna raccolta",
@@ -18,7 +18,7 @@
       loadError:
         "Events could not be loaded. Check your connection and try again shortly.",
       configError:
-        "The calendar has not been configured yet. Add the API key and calendar IDs to assets/config.js.",
+        "The calendar has not been configured yet. Add the API key and calendar ID to assets/config.js.",
       libraryError:
         "The calendar is not available right now. Reload the page to try again.",
       noCollection: "No collection",
@@ -28,8 +28,7 @@
 
   var placeholderValues = [
     "GOOGLE_CALENDAR_API_KEY",
-    "GOOGLE_CALENDAR_ID_IT",
-    "GOOGLE_CALENDAR_ID_EN"
+    "GOOGLE_CALENDAR_ID_IT"
   ];
 
   var allowedParentOrigins = [
@@ -126,9 +125,25 @@
     );
   }
 
-  function removeEventUrl(eventData) {
+  var englishTitles = new Map([
+    ["organico", "Organic waste"],
+    ["organico + pannolini", "Organic waste + nappies"],
+    ["plastica", "Plastic and metals"],
+    ["plastica e metalli", "Plastic and metals"],
+    ["carta", "Paper"],
+    ["vetro", "Glass"],
+    ["indifferenziato", "General waste"]
+  ]);
+
+  function prepareEvent(eventData, language) {
     var transformedEvent = Object.assign({}, eventData);
     delete transformedEvent.url;
+    if (language === "en" && typeof eventData.title === "string") {
+      var key = eventData.title.trim().toLowerCase()
+        .replace(/\s+/g, " ")
+        .replace(/\s*\+\s*/g, " + ");
+      transformedEvent.title = englishTitles.get(key) || eventData.title;
+    }
     return transformedEvent;
   }
 
@@ -172,9 +187,7 @@
 
     return {
       language: language,
-      calendarLocale: language === "it" ? "it" : "en-gb",
-      calendarIdKey:
-        language === "it" ? "GOOGLE_CALENDAR_ID_IT" : "GOOGLE_CALENDAR_ID_EN"
+      calendarLocale: language === "it" ? "it" : "en-gb"
     };
   }
 
@@ -222,7 +235,7 @@
     }
 
     var apiKey = config.GOOGLE_CALENDAR_API_KEY;
-    var calendarId = config[settings.calendarIdKey];
+    var calendarId = config.GOOGLE_CALENDAR_ID_IT;
 
     if (!hasRealValue(apiKey) || !hasRealValue(calendarId)) {
       showError(messages.configError);
@@ -260,7 +273,9 @@
       displayEventEnd: false,
       noEventsContent: messages.noEvents,
       loading: setLoading,
-      eventDataTransform: removeEventUrl,
+      eventDataTransform: function (eventData) {
+        return prepareEvent(eventData, settings.language);
+      },
       eventDidMount: makeEventInformational,
       dayHeaderClassNames: function (info) {
         return calendar.view.type === "listMonth" &&
